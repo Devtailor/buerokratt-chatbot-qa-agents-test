@@ -10,6 +10,7 @@ on:
     inputs:
       issue_number:
         type: number
+  labels: [write-test-cases]
   label_command:
     name: write-test-cases
     events: [issues]
@@ -18,6 +19,8 @@ on:
   status-comment: false
   roles: [admin, maintainer, write]
   report-blocked-version: false
+
+if: github.event_name != 'issues' || github.event.label.name == 'write-test-cases'
 
 permissions:
   copilot-requests: write

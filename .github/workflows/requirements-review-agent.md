@@ -10,6 +10,7 @@ on:
     inputs:
       issue_number:
         type: number
+  labels: [review-requirements]
   label_command:
     name: review-requirements
     events: [issues]
@@ -18,6 +19,8 @@ on:
   status-comment: false
   roles: [admin, maintainer, write]
   report-blocked-version: false
+
+if: github.event_name != 'issues' || github.event.label.name == 'review-requirements'
 
 permissions:
   copilot-requests: write
