@@ -132,7 +132,7 @@ steps:
             .filter((section) => reviewBody.includes(section))
             .join(', ') || '**NONE**';
 
-        const branchPrefix = `test-cases-agent/${number}/`;
+        const branchPrefix = `write-test-cases/${number}/`;
         const filteredPullRequests = pullRequests.filter((pr) => {
           const round = pr.head.ref.slice(branchPrefix.length);
           const roundNumber = Number(round);
@@ -293,7 +293,7 @@ safe-outputs:
     title-prefix: "test cases: "
     base-branch: main
     preserve-branch-name: true
-    allowed-branches: ["test-cases-agent/*/*"]
+    allowed-branches: ["write-test-cases/*/*"]
     excluded-files: ["test-cases/README.md"]
     allowed-files: ["test-cases/**/*.md", "test-cases/*.md"]
     if-no-changes: ignore
