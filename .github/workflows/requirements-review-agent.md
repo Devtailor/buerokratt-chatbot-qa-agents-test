@@ -57,7 +57,7 @@ steps:
         const fs = require('fs');
 
         if (context.eventName === 'issue_comment' && context.payload.action === 'edited') {
-          core.setFailed('AN EDITED SLASH COMMAND DOES NOT START A REVIEW');
+          core.setFailed('AN EDITED SLASH COMMAND DOES NOT START A RUN');
           return;
         }
 
@@ -79,8 +79,8 @@ steps:
           core.setFailed(`#${number} IS A PULL REQUEST, NOT AN ISSUE`);
           return;
         }
-        if (issue.state !== 'open') {
-          core.setFailed(`ISSUE #${number} IS ${issue.state} (ONLY OPEN ISSUES ARE REVIEWED)`);
+        if (issue.closed_at) {
+          core.setFailed(`ISSUE #${number} IS CLOSED (ONLY OPEN ISSUES ARE REVIEWED)`);
           return;
         }
 
@@ -88,19 +88,28 @@ steps:
           owner, repo, issue_number: number, per_page: 100,
         });
 
-        const isReadableComment = (comment) =>
-          ['OWNER', 'MEMBER', 'COLLABORATOR'].includes(comment.author_association) ||
-          comment.user?.login === 'github-actions[bot]';
-        const isRequirementsReview = (comment) =>
-          comment.user?.login === 'github-actions[bot]' &&
-          (comment.body || '').includes('"aw_workflow_id":"requirements-review-agent"');
-        const isSlashCommand = (comment) =>
-          /^\s*\/requirements-review-agent(\s|$)/.test(comment.body || '');
+        const isReadableComment = (comment) => {
+          return (
+            ['OWNER', 'MEMBER', 'COLLABORATOR'].includes(comment.author_association) ||
+            comment.user?.login === 'github-actions[bot]'
+          );
+        };
+        const isRequirementsReview = (comment) => {
+          return (
+            comment.user?.login === 'github-actions[bot]' &&
+            (comment.body || '').includes('"aw_workflow_id":"requirements-review-agent"')
+          );
+        };
+        const isSlashCommand = (comment) => {
+          return /^\s*\/requirements-review-agent(\s|$)/.test(comment.body || '');
+        };
 
         const reviewComments = comments.filter(isRequirementsReview);
         const lastReviewComment = reviewComments.at(-1);
         const lastReviewAt = lastReviewComment ? new Date(lastReviewComment.created_at) : null;
-        const lastFullReview = reviewComments.filter((comment) => !(comment.body || '').trimStart().startsWith('**REVIEW UNCHANGED**')).at(-1);
+        const lastFullReview = reviewComments
+          .filter((comment) => !(comment.body || '').trimStart().startsWith('**REVIEW UNCHANGED**'))
+          .at(-1);
 
         const { repository } = await github.graphql(
           `query($owner: String!, $repo: String!, $number: Int!) {
@@ -112,7 +121,7 @@ steps:
         );
         const lastEditAt = repository.issue.lastEditedAt ? new Date(repository.issue.lastEditedAt) : null;
 
-        const newComments = lastReviewAt
+        const newCommentsAfterLastReview = lastReviewAt
           ? comments.filter((comment) => !isSlashCommand(comment) && isReadableComment(comment) && new Date(comment.created_at) > lastReviewAt)
           : [];
         const bodyEditedAfterReview = Boolean(lastReviewAt && lastEditAt && lastEditAt > lastReviewAt);
@@ -126,7 +135,7 @@ steps:
           `- last posted review at: ${lastReviewAt ? lastReviewAt.toISOString() : 'never'};`,
           `- issue body last edited at: ${lastEditAt ? lastEditAt.toISOString() : 'never'};`,
           `- issue body edited after last review: ${bodyEditedAfterReview};`,
-          `- comments by others after last review: ${newComments.length};`,
+          `- comments by others after last review: ${newCommentsAfterLastReview.length};`,
           `- last full review url: ${lastFullReview ? lastFullReview.html_url : 'none'}.`,
           '',
         ];
